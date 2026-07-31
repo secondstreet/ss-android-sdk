@@ -8,6 +8,7 @@ data class PromotionConfig(
     val testServer: String? = null,
     val mode: PromotionMode = PromotionMode.Direct,
     val heightPercent: Int = 100,
+    val topOffset: Float = 0f,
     @ColorInt val accentColor: Int = Color.parseColor("#6200EE")
 ) {
     fun buildUrl(): String {

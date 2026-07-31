@@ -35,52 +35,85 @@ internal object PromotionInlineBridgeUtils {
         }
     }
 
-    fun parseScrollOffset(data: JSONObject?): Float? {
-        if (data?.has("offset") != true) return null
-
-        val offsetVal = data.get("offset")
-        val value = when (offsetVal) {
-            is Int -> offsetVal.toFloat()
-            is Double -> offsetVal.toFloat()
-            is String -> offsetVal.toFloatOrNull()
-            else -> null
-        } ?: return null
-
-        return value.coerceAtLeast(0f)
-    }
-
     fun parseScrollBehavior(data: JSONObject?): String {
-        val raw = data?.optString("behavior", "smooth") ?: "smooth"
-        return if (raw.equals("auto", ignoreCase = true)) "auto" else "smooth"
+        val raw = data?.optString("behavior", "instant") ?: "instant"
+        return if (raw.equals("smooth", ignoreCase = true)) "smooth" else "instant"
     }
 
-    fun isViewportRelativeOffset(data: JSONObject?): Boolean {
-        val offsetType = data?.optString("offsetType", "") ?: ""
-        if (offsetType.equals("element", ignoreCase = true) ||
-            offsetType.equals("viewport", ignoreCase = true)) {
-            return true
-        }
+    fun parseScrollSelector(data: JSONObject?): String? {
+        val raw = data?.optString("selector", "") ?: ""
+        val selector = raw.trim()
+        return if (selector.isNotEmpty()) selector else null
+    }
 
-        val relative = data?.opt("relativeToCurrent")
-        return when (relative) {
-            is Boolean -> relative
-            is String -> relative.equals("true", ignoreCase = true)
-            is Int -> relative != 0
-            is Double -> relative != 0.0
-            else -> false
+    fun parseScrollBlock(data: JSONObject?): String {
+        val raw = data?.optString("block", "start") ?: "start"
+        return when (raw.lowercase()) {
+            "center" -> "center"
+            "end" -> "end"
+            "nearest" -> "nearest"
+            else -> "start"
         }
     }
 
-    fun applyScroll(
+    fun parseScrollTopOffset(data: JSONObject?): Float {
+        return parseScrollTopOffsetOrNull(data) ?: 0f
+    }
+
+    fun parseScrollTopOffsetOrNull(data: JSONObject?): Float? {
+        if (data == null) return null
+
+        // Keep this strict to avoid colliding with unrelated payload fields named "offset".
+        val keys = listOf("additionalOffset", "topOffset")
+        for (key in keys) {
+            if (!data.has(key)) continue
+            val value = data.get(key)
+            val parsed = when (value) {
+                is Int -> value.toFloat()
+                is Double -> value.toFloat()
+                is String -> value.toFloatOrNull() ?: 0f
+                else -> 0f
+            }
+            return parsed.coerceAtLeast(0f)
+        }
+
+        return null
+    }
+
+    fun applyScrollToTop(
         view: WebView,
-        top: Float,
-        behavior: String,
-        relativeToCurrent: Boolean = false
+        behavior: String
     ) {
-        val normalizedBehavior = if (behavior.equals("auto", ignoreCase = true)) "auto" else "smooth"
+        val normalizedBehavior = if (behavior.equals("smooth", ignoreCase = true)) "smooth" else "auto"
         view.evaluateJavascript(
-            """javascript:(function(){var offset=$top;var rel=$relativeToCurrent;var behavior='$normalizedBehavior';var current=(window.scrollY||window.pageYOffset||0);var target=rel?(current+offset):offset;var docEl=document.documentElement||{};var body=document.body||{};var scrollingEl=document.scrollingElement||docEl||body;var scrollHeight=(scrollingEl.scrollHeight||docEl.scrollHeight||body.scrollHeight||0);var maxScrollable=Math.max(0,scrollHeight-(window.innerHeight||0));if(maxScrollable>0){try{window.scrollTo({top:target,behavior:behavior});}catch(e){window.scrollTo(0,target);}}else{var nodes=document.querySelectorAll('*');var best=null;var bestDelta=0;for(var i=0;i<nodes.length;i++){var el=nodes[i];var style=window.getComputedStyle(el);var overflowY=style?style.overflowY:'';var delta=(el.scrollHeight||0)-(el.clientHeight||0);if(delta>1&&(overflowY==='auto'||overflowY==='scroll'||overflowY==='overlay')){if(delta>bestDelta){bestDelta=delta;best=el;}}}if(best){var containerTarget=rel?((best.scrollTop||0)+offset):offset;try{if(best.scrollTo){best.scrollTo({top:containerTarget,behavior:behavior});}else{best.scrollTop=containerTarget;}}catch(e){best.scrollTop=containerTarget;}}}})();"""
+            """javascript:(function(){var behavior='$normalizedBehavior';try{window.scrollTo({top:0,left:0,behavior:behavior});}catch(e){window.scrollTo(0,0);}if(behavior==='auto'){var root=document.scrollingElement||document.documentElement||document.body;if(root&&typeof root.scrollTop==='number'){root.scrollTop=0;}}})();"""
         ) { }
+    }
+
+    fun applyScrollToSelector(
+        view: WebView,
+        selector: String,
+        behavior: String,
+        block: String,
+        topOffsetPx: Float = 0f,
+        onResult: ((Boolean, String?) -> Unit)? = null
+    ) {
+        val normalizedBehavior = if (behavior.equals("smooth", ignoreCase = true)) "smooth" else "auto"
+        val safeSelector = JSONObject.quote(selector)
+        val safeTopOffset = topOffsetPx.coerceAtLeast(0f)
+
+        view.evaluateJavascript(
+            """javascript:(function(){var s=$safeSelector;var beh='$normalizedBehavior';var topOffset=$safeTopOffset;var el=document.querySelector(s);if(!el){return 'err:no-element selector='+s;}function getScrollableParent(node){if(!node||node===document.body){return window;}var style=window.getComputedStyle(node);var overflow=(style.overflow||'')+(style.overflowY||'')+(style.overflowX||'');if(/auto|scroll/.test(overflow)&&node.scrollHeight>node.clientHeight){return node;}return getScrollableParent(node.parentElement);}function getWindowY(){return window.pageYOffset||document.documentElement.scrollTop||document.body.scrollTop||0;}var scrollParent=getScrollableParent(el.parentElement);var isWindow=scrollParent===window;var parentLabel=isWindow?'window':(scrollParent.id?('#'+scrollParent.id):scrollParent.tagName);var before=isWindow?getWindowY():scrollParent.scrollTop;var target=before;var rawTarget=before;var maxScroll=0;var canScroll=false;if(isWindow){var root=document.scrollingElement||document.documentElement||document.body;var viewportH=window.innerHeight||document.documentElement.clientHeight||0;maxScroll=Math.max(0,(root&&root.scrollHeight?root.scrollHeight:0)-viewportH);rawTarget=(el.getBoundingClientRect().top+getWindowY())-topOffset;target=Math.max(0,Math.min(rawTarget,maxScroll));canScroll=maxScroll>0;try{window.scrollTo({top:target,behavior:beh});}catch(e){window.scrollTo(0,target);}}else{maxScroll=Math.max(0,scrollParent.scrollHeight-scrollParent.clientHeight);var parentRect=scrollParent.getBoundingClientRect();var elRect=el.getBoundingClientRect();rawTarget=(scrollParent.scrollTop+(elRect.top-parentRect.top))-topOffset;target=Math.max(0,Math.min(rawTarget,maxScroll));canScroll=maxScroll>0;try{scrollParent.scrollTo({top:target,behavior:beh});}catch(e){scrollParent.scrollTop=target;}}var after=isWindow?getWindowY():scrollParent.scrollTop;var moved=Math.abs(after-before);var aligned=Math.abs(target-before)<=2;var status=(moved>0||aligned)?'ok':'err:no-move';return status+' parent='+parentLabel+' beh='+beh+' offset='+topOffset+' before='+before+' after='+after+' rawTarget='+rawTarget+' target='+target+' max='+maxScroll+' canScroll='+canScroll;})();"""
+        ) { raw ->
+            val detail = raw
+                ?.trim()
+                ?.trim('"')
+                ?.replace("\\\"", "\"")
+
+            val normalized = detail?.lowercase()
+            val found = normalized == "true" || normalized?.startsWith("ok") == true
+            onResult?.invoke(found, detail)
+        }
     }
 
     fun toInlineHeightPx(cssHeight: Float, density: Float, minHeightPx: Int): Int {

@@ -73,6 +73,25 @@ PromotionKit.show(
 )
 ```
 
+### Inline with built-in loading state
+```kotlin
+val promotionView = PromotionKit.inlineView(
+    context = this,
+    promoId = "your-promo-id",
+    heightDp = 420,
+    listener = object : PromotionListener {
+        override fun onLoad(promoId: String) {}
+        override fun onComplete(promoId: String, reward: Map<String, Any>?) {}
+        override fun onClose(promoId: String) {}
+        override fun onError(promoId: String, error: PromotionError) {}
+    }
+)
+
+container.addView(promotionView)
+```
+
+Use `inlineView(...)` when you want the SDK to render a visible loading indicator (with reserved height) before the promotion page is ready.
+
 ---
 
 ## Parameters

@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -33,11 +34,14 @@ import org.json.JSONObject
 
 internal class PromotionActivity : AppCompatActivity() {
 
+    private val logTag = "SS-ANDROID-SDK"
+
     companion object {
         const val EXTRA_PROMO_ID       = "promo_id"
         const val EXTRA_URL            = "promo_url"
         const val EXTRA_ACCENT         = "accent_color"
         const val EXTRA_HEIGHT_PERCENT = "height_percent"
+        const val EXTRA_TOP_OFFSET     = "top_offset"
 
         fun createIntent(context: Context, config: PromotionConfig): Intent {
             return Intent(context, PromotionActivity::class.java).apply {
@@ -45,6 +49,7 @@ internal class PromotionActivity : AppCompatActivity() {
                 putExtra(EXTRA_URL,            config.buildUrl())
                 putExtra(EXTRA_ACCENT,         config.accentColor)
                 putExtra(EXTRA_HEIGHT_PERCENT, config.heightPercent)
+                putExtra(EXTRA_TOP_OFFSET,     config.topOffset)
             }
         }
     }
@@ -66,6 +71,7 @@ internal class PromotionActivity : AppCompatActivity() {
     private lateinit var promoUrl: String
     private var accentColor: Int   = Color.parseColor("#6200EE")
     private var heightPercent: Int = 100
+    private var topOffset: Float   = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +80,7 @@ internal class PromotionActivity : AppCompatActivity() {
         promoUrl      = intent.getStringExtra(EXTRA_URL) ?: ""
         accentColor   = intent.getIntExtra(EXTRA_ACCENT, Color.parseColor("#6200EE"))
         heightPercent = intent.getIntExtra(EXTRA_HEIGHT_PERCENT, 100)
+        topOffset     = intent.getFloatExtra(EXTRA_TOP_OFFSET, 0f)
 
         if (heightPercent < 100) {
             val displayHeight = resources.displayMetrics.heightPixels
@@ -260,25 +267,33 @@ internal class PromotionActivity : AppCompatActivity() {
 
                     when (event) {
                         "scrollTo" -> {
-                            val offset = PromotionInlineBridgeUtils.parseScrollOffset(data)
-                            if (offset != null) {
-                                val behavior = PromotionInlineBridgeUtils.parseScrollBehavior(data)
-                                val relativeToCurrent = PromotionInlineBridgeUtils.isViewportRelativeOffset(data)
-                                PromotionInlineBridgeUtils.applyScroll(
+                            val behavior = PromotionInlineBridgeUtils.parseScrollBehavior(data)
+                            val selector = PromotionInlineBridgeUtils.parseScrollSelector(data)
+                            val block = PromotionInlineBridgeUtils.parseScrollBlock(data)
+                            val topOffsetPx = PromotionInlineBridgeUtils.parseScrollTopOffsetOrNull(data) ?: topOffset
+
+                            Log.d(
+                                logTag,
+                                "activity bridge event=scrollTo selector=${previewSelector(selector)} block=$block behavior=$behavior offset=$topOffsetPx"
+                            )
+
+                            if (selector != null) {
+                                PromotionInlineBridgeUtils.applyScrollToSelector(
                                     view = webView,
-                                    top = offset,
+                                    selector = selector,
                                     behavior = behavior,
-                                    relativeToCurrent = relativeToCurrent
-                                )
+                                    block = block,
+                                    topOffsetPx = topOffsetPx
+                                ) { found, detail ->
+                                    Log.d(logTag, "activity selector result: selector=${previewSelector(selector)} found=$found detail=$detail")
+                                }
+                            } else {
+                                Log.d(logTag, "activity bridge event=scrollTo ignored: no selector")
                             }
                         }
                         "scrollToTop" -> {
                             val behavior = PromotionInlineBridgeUtils.parseScrollBehavior(data)
-                            PromotionInlineBridgeUtils.applyScroll(
-                                view = webView,
-                                top = 0f,
-                                behavior = behavior
-                            )
+                            PromotionInlineBridgeUtils.applyScrollToTop(view = webView, behavior = behavior)
                         }
                         "secondstreet:route:enter",
                         "promotion_ready"             -> PromotionKit.notifyLoad(promoId)
@@ -327,6 +342,12 @@ internal class PromotionActivity : AppCompatActivity() {
         val map = mutableMapOf<String, Any>()
         json.keys().forEach { key -> map[key] = json.get(key) }
         return map
+    }
+
+    private fun previewSelector(selector: String?): String {
+        if (selector.isNullOrBlank()) return "<none>"
+        val compact = selector.replace("\n", " ").trim()
+        return if (compact.length > 120) compact.substring(0, 120) + "..." else compact
     }
 
     override fun onBackPressed() {
