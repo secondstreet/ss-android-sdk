@@ -1,0 +1,12 @@
+<resources>
+    <item name="promo_id" type="id" />
+    <item name="test_server" type="id" />
+    <item name="height_percent" type="id" />
+    <item name="accent" type="id" />
+    <item name="icon" type="id" />
+    <item name="label" type="id" />
+    <item name="button_color" type="id" />
+    <item name="height_dp" type="id" />
+    <item name="custom_url" type="id" />
+    <item name="top_offset" type="id" />
+</resources>

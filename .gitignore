@@ -1,6 +1,7 @@
 .gradle
 .idea
 /build
+/ss-sample-test/build
 local.properties
 *.iml
 *.DS_Store

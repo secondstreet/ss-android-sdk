@@ -425,6 +425,9 @@ object PromotionKit {
         return webView
     }
 
+    @Deprecated(
+        message = "Use inline() instead. Its built-in loading indicator does not require a fixed-height wrapper."
+    )
     fun inlineView(
         context: Context,
         promoId: String,
