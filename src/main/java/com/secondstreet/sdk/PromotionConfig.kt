@@ -9,10 +9,13 @@ data class PromotionConfig(
     val mode: PromotionMode = PromotionMode.Direct,
     val heightPercent: Int = 100,
     val topOffset: Float = 0f,
-    @ColorInt val accentColor: Int = Color.parseColor("#6200EE")
+    @ColorInt val accentColor: Int = Color.parseColor("#6200EE"),
+    val customUrl: String? = null
 ) {
     fun buildUrl(): String {
-        val baseUrl = if (testServer != null) {
+        val baseUrl = if (!customUrl.isNullOrBlank()) {
+            customUrl.trim().trimEnd('/')
+        } else if (testServer != null) {
             "https://consumer-qa-${testServer}.secondstreetapp.com"
         } else {
             "https://consumer.secondstreetapp.com"

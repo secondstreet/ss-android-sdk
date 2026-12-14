@@ -23,7 +23,7 @@ Use a JitPack tag or commit that contains the SDK changes you need:
 
 ```gradle
 dependencies {
-    implementation 'com.github.secondstreet:ss-android-sdk:0.0.8'
+    implementation 'com.github.secondstreet:ss-android-sdk:0.0.6'
 }
 ```
 
@@ -133,6 +133,27 @@ Inline `onReceivedError` currently stops the loading state but does not forward 
 
 This is sample-only behavior, not an SDK configuration option. Its forced height can differ from the height acknowledged to the promotion, and results can vary with the promotion's layout and gestures. See `ss-sample-test\src\main\java\com\secondstreet\sample\InlineExperiments.kt` to evaluate the approach in a host app.
 
+### Detecting SDK display mode in the promotion
+
+The bridge is registered before the promotion loads. Read the mode synchronously:
+
+```typescript
+const displayMode = window.PromotionBridge?.getDisplayMode?.();
+const isInline = displayMode === 'inline';
+const isFloating = displayMode === 'floating';
+const isDirect = displayMode === 'direct';
+```
+
+`inline` covers `inline()` and the deprecated `inlineView()` wrapper, `floating` identifies the Activity launched with a `PromotionMode.FloatingButton` configuration, and `direct` identifies a direct Activity configuration. The value describes the SDK presentation, not whether the floating button is currently visible.
+
+For a typed promotion bridge, add this optional method to its existing declaration:
+
+```typescript
+getDisplayMode?: () => 'inline' | 'floating' | 'direct';
+```
+
+Older SDKs and non-SDK embeds may not expose this method, so keep the optional checks. This API requires a build containing these changes; it is not added to already-published artifacts.
+
 ### Android-to-promotion scroll messages
 
 The local SDK sends scroll updates into the promotion's top-level window using `window.postMessage()`. This is separate from `window.PromotionBridge.postMessage()`, which sends promotion commands such as `scrollTo` to Android.
@@ -166,7 +187,7 @@ Values above are illustrative. All coordinates are CSS pixels, converted using t
 
 Updates cover ancestor scrolling, internal WebView scrolling, and layout/viewport changes in inline and Activity-backed promotions. An initial update is sent after page load. Changed geometry is sampled before drawing and messages are coalesced to at most one per display frame; unchanged geometry is not resent. Observation stops on detach and resumes on reattach. Native overlay occlusion is not hit-tested, so `iframeOffset` is a geometric approximation of the browser sender's `elementFromPoint` scan.
 
-The promotion must subscribe to the browser's `message` event and validate `event.data.event === 'scroll'` and its payload; the SDK does not implement that receiver or dispatch a custom DOM `scroll` event. A `scroll` message reports position, not scroll completion. These SDK changes target release `0.0.8` and are not included in `0.0.7`; until `0.0.8` is tagged, pushed, and successfully built by JitPack, build the sample with `'-PsampleSdkSource=local'` to exercise them.
+The promotion must subscribe to the browser's `message` event and validate `event.data.event === 'scroll'` and its payload; the SDK does not implement that receiver or dispatch a custom DOM `scroll` event. A `scroll` message reports position, not scroll completion. These SDK changes are local and are not included in the published `0.0.7` artifact; build the sample with `'-PsampleSdkSource=local'` to exercise them.
 
 ---
 
@@ -183,7 +204,7 @@ The promotion must subscribe to the browser's `message` event and validate `even
 | `label` | String? | null | Optional floating button label |
 | `buttonColor` | Int? | null | Floating button color; defaults to `accentColor` |
 | `heightDp` | Int | 400 | Initial inline minimum height in dp (at least 300 dp) |
-| `customUrl` | String? | null | Inline-only base URL override; the SDK appends `/embed/{promoId}/` |
+| `customUrl` | String? | null | Base URL override via `PromotionConfig` for Activity/floating modes, or the `inline()` argument; the SDK appends `/embed/{promoId}/` |
 | `topOffset` | Float | 0 | Fallback top offset for selector scrolling, in CSS pixels; event-provided offsets take precedence |
 | `listener` | PromotionListener? | null | Optional callback listener for events |
 | `onLoadingStateChanged` | `((Boolean) -> Unit)?` | null | Inline-only callback: `true` while loading, `false` when loading ends |
@@ -214,9 +235,9 @@ The sample uses the local SDK project by default:
 To build against JitPack instead, select the source at build time (not in the running app):
 
 ```powershell
-.\gradlew.bat :ss-sample-test:assembleDebug '-PsampleSdkSource=jitpack' '-PsampleSdkVersion=0.0.8'
+.\gradlew.bat :ss-sample-test:assembleDebug -PsampleSdkSource=jitpack -PsampleSdkVersion=0.0.6
 ```
 
-`sampleSdkVersion` defaults to `0.0.8` and may be changed to another published tag or commit that supports the sample's SDK APIs. JitPack builds use that published version, not local SDK changes. For macOS/Linux, use `./gradlew` in place of `.\gradlew.bat`. Open the project in Android Studio and run the `ss-sample-test` configuration, or install the debug APK from `ss-sample-test/build/outputs/apk/debug/`.
+`sampleSdkVersion` defaults to `0.0.6` and may be changed to another published tag or commit that supports the sample's SDK APIs. JitPack builds use that published version, not local SDK changes. For macOS/Linux, use `./gradlew` in place of `.\gradlew.bat`. Open the project in Android Studio and run the `ss-sample-test` configuration, or install the debug APK from `ss-sample-test/build/outputs/apk/debug/`.
 
 The sample permits HTTP custom URLs to support testing; use HTTPS in production apps.

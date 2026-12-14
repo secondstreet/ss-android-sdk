@@ -42,6 +42,7 @@ internal class PromotionActivity : AppCompatActivity() {
         const val EXTRA_ACCENT         = "accent_color"
         const val EXTRA_HEIGHT_PERCENT = "height_percent"
         const val EXTRA_TOP_OFFSET     = "top_offset"
+        const val EXTRA_DISPLAY_MODE   = "display_mode"
 
         fun createIntent(context: Context, config: PromotionConfig): Intent {
             return Intent(context, PromotionActivity::class.java).apply {
@@ -50,6 +51,7 @@ internal class PromotionActivity : AppCompatActivity() {
                 putExtra(EXTRA_ACCENT,         config.accentColor)
                 putExtra(EXTRA_HEIGHT_PERCENT, config.heightPercent)
                 putExtra(EXTRA_TOP_OFFSET,     config.topOffset)
+                putExtra(EXTRA_DISPLAY_MODE, if (config.mode is PromotionMode.FloatingButton) "floating" else "direct")
             }
         }
     }
@@ -178,7 +180,10 @@ internal class PromotionActivity : AppCompatActivity() {
             allowContentAccess   = true
         }
 
-        webView.addJavascriptInterface(JsBridge(), "PromotionBridge")
+        webView.addJavascriptInterface(
+            JsBridge(intent.getStringExtra(EXTRA_DISPLAY_MODE) ?: "direct"),
+            "PromotionBridge"
+        )
         scrollNotifier = PromotionScrollNotifier(webView)
 
         webView.webViewClient = object : WebViewClient() {
@@ -262,7 +267,10 @@ internal class PromotionActivity : AppCompatActivity() {
         webView.loadUrl(promoUrl)
     }
 
-    inner class JsBridge {
+    inner class JsBridge(private val displayMode: String) {
+        @JavascriptInterface
+        fun getDisplayMode(): String = displayMode
+
         @JavascriptInterface
         fun postMessage(message: String) {
             runOnUiThread {

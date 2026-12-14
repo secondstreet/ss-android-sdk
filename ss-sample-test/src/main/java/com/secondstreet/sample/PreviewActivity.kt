@@ -38,10 +38,13 @@ class PreviewActivity : AppCompatActivity() {
             ) else PromotionMode.Direct,
             heightPercent = heightPercent,
             topOffset = topOffset,
-            accentColor = intent.getIntExtra(EXTRA_ACCENT, 0)
+            accentColor = intent.getIntExtra(EXTRA_ACCENT, 0),
+            customUrl = customUrl
         )
 
-        val content = column()
+        val content = column().apply {
+            setPadding(0, paddingTop, 0, paddingBottom)
+        }
         content.text("Promotion preview", 26f)
         content.text("ID: $promoId\nMode: ${modeLabel(mode)}")
         val status = content.text("", 14f)

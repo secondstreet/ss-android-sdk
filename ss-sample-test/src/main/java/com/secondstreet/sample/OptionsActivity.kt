@@ -38,8 +38,8 @@ class OptionsActivity : AppCompatActivity() {
         val buttonColor = content.field("Floating button color", R.id.button_color, hint = "Optional; defaults to accent")
         content.text("Inline", 20f)
         val heightDp = content.field("Inline height (dp; minimum 300 for fixed-height test)", R.id.height_dp, "400", inputType = InputType.TYPE_CLASS_NUMBER)
-        val customUrl = content.field("Custom base URL", R.id.custom_url, hint = "Optional; overrides server for inline")
         content.text("Shared", 20f)
+        val customUrl = content.field("Custom base URL", R.id.custom_url, hint = "Optional; overrides server for all modes")
         val topOffset = content.field(
             "Scroll top offset (px)", R.id.top_offset, "0",
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL

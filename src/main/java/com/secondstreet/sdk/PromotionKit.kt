@@ -139,16 +139,11 @@ object PromotionKit {
     ): WebView {
         this.listener = listener
 
-        val url = if (customUrl != null) {
-            // Construct URL with path structure: customUrl/embed/promotionId/
-            val baseUrl = customUrl.trimEnd('/')
-            "$baseUrl/embed/$promoId/"
-        } else {
-            PromotionConfig(
-                promoId = promoId,
-                testServer = testServer
-            ).buildUrl()
-        }
+        val url = PromotionConfig(
+            promoId = promoId,
+            testServer = testServer,
+            customUrl = customUrl
+        ).buildUrl()
 
         val density = context.resources.displayMetrics.density
         val requestedHeightPx = (heightDp * density).toInt().coerceAtLeast(1)
@@ -235,6 +230,9 @@ object PromotionKit {
         webView.settings.allowContentAccess = true
 
         webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun getDisplayMode(): String = "inline"
+
             @JavascriptInterface
             fun postMessage(message: String?) {
                 webView.post {
