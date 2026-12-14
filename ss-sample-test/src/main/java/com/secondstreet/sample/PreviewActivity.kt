@@ -1,6 +1,7 @@
 package com.secondstreet.sample
 
 import android.os.Bundle
+import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -46,6 +47,12 @@ class PreviewActivity : AppCompatActivity() {
         val status = content.text("", 14f)
         content.text("Events", 20f)
         events = content.text(savedInstanceState?.getString("events") ?: "Waiting for events...", 14f)
+        events.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(160)
+        )
+        events.movementMethod = ScrollingMovementMethod()
+        events.isVerticalScrollBarEnabled = true
         val isInline = mode == MODE_INLINE || mode == MODE_INLINE_FIXED
         if (isInline) {
             val nativeContent = column().apply {

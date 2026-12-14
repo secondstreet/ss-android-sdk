@@ -23,7 +23,7 @@ Use a JitPack tag or commit that contains the SDK changes you need:
 
 ```gradle
 dependencies {
-    implementation 'com.github.secondstreet:ss-android-sdk:0.0.6'
+    implementation 'com.github.secondstreet:ss-android-sdk:0.0.8'
 }
 ```
 
@@ -133,6 +133,41 @@ Inline `onReceivedError` currently stops the loading state but does not forward 
 
 This is sample-only behavior, not an SDK configuration option. Its forced height can differ from the height acknowledged to the promotion, and results can vary with the promotion's layout and gestures. See `ss-sample-test\src\main\java\com\secondstreet\sample\InlineExperiments.kt` to evaluate the approach in a host app.
 
+### Android-to-promotion scroll messages
+
+The local SDK sends scroll updates into the promotion's top-level window using `window.postMessage()`. This is separate from `window.PromotionBridge.postMessage()`, which sends promotion commands such as `scrollTo` to Android.
+
+The message is a JavaScript object (not a JSON string):
+
+```javascript
+{
+  event: 'scroll',
+  data: {
+    scrollX: 0,
+    scrollY: 320,
+    innerScrollY: 320,
+    innerWidth: 390,
+    innerHeight: 680,
+    iframeOffset: 0,
+    isNative: false
+  }
+}
+```
+
+Values above are illustrative. All coordinates are CSS pixels, converted using the document's current `window.innerWidth` and the WebView's native width:
+
+| Field | Meaning |
+|---|---|
+| `innerScrollY` | Internal WebView scroll minus the WebView's top relative to the visible Android window; can be negative when the promotion is below the viewport |
+| `scrollX`, `scrollY` | Accumulated native ancestor scroll minus the WebView's viewport-relative position, plus its internal scroll; follows the supplied iframe sender's formula with a zero body scroll offset |
+| `innerWidth`, `innerHeight` | Visible Android window dimensions, not the expanded WebView's content height |
+| `iframeOffset` | First geometrically visible WebView top position in the viewport, rounded up; zero if outside the iframe sender's 0–499 CSS-pixel scan range or not visible |
+| `isNative` | `false`, matching the embedded-promotion payload convention |
+
+Updates cover ancestor scrolling, internal WebView scrolling, and layout/viewport changes in inline and Activity-backed promotions. An initial update is sent after page load. Changed geometry is sampled before drawing and messages are coalesced to at most one per display frame; unchanged geometry is not resent. Observation stops on detach and resumes on reattach. Native overlay occlusion is not hit-tested, so `iframeOffset` is a geometric approximation of the browser sender's `elementFromPoint` scan.
+
+The promotion must subscribe to the browser's `message` event and validate `event.data.event === 'scroll'` and its payload; the SDK does not implement that receiver or dispatch a custom DOM `scroll` event. A `scroll` message reports position, not scroll completion. These SDK changes target release `0.0.8` and are not included in `0.0.7`; until `0.0.8` is tagged, pushed, and successfully built by JitPack, build the sample with `'-PsampleSdkSource=local'` to exercise them.
+
 ---
 
 ## Parameters
@@ -179,9 +214,9 @@ The sample uses the local SDK project by default:
 To build against JitPack instead, select the source at build time (not in the running app):
 
 ```powershell
-.\gradlew.bat :ss-sample-test:assembleDebug -PsampleSdkSource=jitpack -PsampleSdkVersion=0.0.6
+.\gradlew.bat :ss-sample-test:assembleDebug '-PsampleSdkSource=jitpack' '-PsampleSdkVersion=0.0.8'
 ```
 
-`sampleSdkVersion` defaults to `0.0.6` and may be changed to another published tag or commit that supports the sample's SDK APIs. JitPack builds use that published version, not local SDK changes. For macOS/Linux, use `./gradlew` in place of `.\gradlew.bat`. Open the project in Android Studio and run the `ss-sample-test` configuration, or install the debug APK from `ss-sample-test/build/outputs/apk/debug/`.
+`sampleSdkVersion` defaults to `0.0.8` and may be changed to another published tag or commit that supports the sample's SDK APIs. JitPack builds use that published version, not local SDK changes. For macOS/Linux, use `./gradlew` in place of `.\gradlew.bat`. Open the project in Android Studio and run the `ss-sample-test` configuration, or install the debug APK from `ss-sample-test/build/outputs/apk/debug/`.
 
 The sample permits HTTP custom URLs to support testing; use HTTPS in production apps.

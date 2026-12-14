@@ -55,6 +55,7 @@ internal class PromotionActivity : AppCompatActivity() {
     }
 
     private lateinit var webView: WebView
+    private lateinit var scrollNotifier: PromotionScrollNotifier
     private lateinit var progressBar: ProgressBar
     private lateinit var errorView: TextView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -178,8 +179,13 @@ internal class PromotionActivity : AppCompatActivity() {
         }
 
         webView.addJavascriptInterface(JsBridge(), "PromotionBridge")
+        scrollNotifier = PromotionScrollNotifier(webView)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                scrollNotifier.onPageStarted()
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
                 val uri = request.url
@@ -192,6 +198,7 @@ internal class PromotionActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                scrollNotifier.onPageFinished()
                 runOnUiThread {
                     progressBar.visibility = View.GONE
                     webView.visibility     = View.VISIBLE
@@ -356,6 +363,7 @@ internal class PromotionActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::scrollNotifier.isInitialized) scrollNotifier.destroy()
         super.onDestroy()
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null

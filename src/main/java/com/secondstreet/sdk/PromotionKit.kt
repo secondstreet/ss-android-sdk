@@ -159,6 +159,13 @@ object PromotionKit {
         var drawInternalLoader = onLoadingStateChanged == null
 
         val webView = object : WebView(context) {
+            val scrollNotifier by lazy { PromotionScrollNotifier(this) }
+
+            override fun destroy() {
+                scrollNotifier.destroy()
+                super.destroy()
+            }
+
             private val density = resources.displayMetrics.density
             private val strokePx = 3f * density
             private val spinnerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -212,6 +219,7 @@ object PromotionKit {
         }
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        val scrollNotifier = webView.scrollNotifier
 
         // Prefer auto-height, but keep WebView scroll as fallback for constrained parents.
         webView.isScrollContainer = true
@@ -325,6 +333,7 @@ object PromotionKit {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                scrollNotifier.onPageStarted()
                 if (isRealContentUrl(url)) {
                     applyLoadingState(true)
                 }
@@ -343,6 +352,7 @@ object PromotionKit {
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (!isRealContentUrl(url)) return
+                scrollNotifier.onPageFinished()
                 listener?.onLoad(promoId)
             }
 

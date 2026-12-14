@@ -2,7 +2,7 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
 def sdkSource = providers.gradleProperty('sampleSdkSource').getOrElse('local')
-def sdkVersion = providers.gradleProperty('sampleSdkVersion').getOrElse('0.0.6')
+def sdkVersion = providers.gradleProperty('sampleSdkVersion').getOrElse('0.0.8')
 if (!(sdkSource in ['local', 'jitpack'])) {
     throw new GradleException("sampleSdkSource must be 'local' or 'jitpack', got '${sdkSource}'")
 }
